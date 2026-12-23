@@ -20,9 +20,11 @@ const MONGO_COLLECTION =
 const CHECK_INTERVAL =
   Number(process.env.CHECK_INTERVAL_SECONDS || 30) * 1000;
 
-// Delete after 20 continuous minutes
+// Failure and stalled torrent thresholds
 const FAILURE_THRESHOLD =
   Number(process.env.FAILURE_THRESHOLD_MINUTES || 20) * 60 * 1000;
+const STALLED_THRESHOLD =
+  Number(process.env.STALLED_THRESHOLD_MINUTES || FAILURE_THRESHOLD / 60000) * 60 * 1000;
 
 
 // HTTP timeout
@@ -823,7 +825,7 @@ async function processHardFailure(
           trackerInfo,
 
         deleteAfter:
-          `${FAILURE_THRESHOLD / 60000} minutes`,
+          `${(reason === 'dead_stalled_download' ? STALLED_THRESHOLD : FAILURE_THRESHOLD) / 60000} minutes`,
       }
     );
 
@@ -902,10 +904,15 @@ async function processHardFailure(
   const duration =
     now - badSince;
 
+  const threshold =
+    reason === 'dead_stalled_download'
+      ? STALLED_THRESHOLD
+      : FAILURE_THRESHOLD;
+
   const remaining =
     Math.max(
       0,
-      FAILURE_THRESHOLD -
+      threshold -
         duration
     );
 
@@ -990,7 +997,7 @@ async function processHardFailure(
 
   if (
     duration >=
-    FAILURE_THRESHOLD
+    threshold
   ) {
 
     await deleteTorrent(
@@ -1639,6 +1646,9 @@ async function start() {
 
       failureThreshold:
         `${FAILURE_THRESHOLD / 60000} minutes`,
+
+      stalledThreshold:
+        `${STALLED_THRESHOLD / 60000} minutes`,
 
       automaticDeletion:
         'metaDL, erroredDL, genuinely-dead stalledDL',
