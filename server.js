@@ -1406,6 +1406,33 @@ async function cleanupStaleRecords(
 }
 
 // ============================================================
+// CLEAN DELETED AUDIT RECORDS OLDER THAN 30 MINUTES
+// ============================================================
+
+async function cleanupOldDeletedRecords() {
+
+  const cutoff =
+    new Date(
+      Date.now() - 30 * 60 * 1000
+    );
+
+  const result =
+    await collection.deleteMany({
+      deleted: true,
+      deletedAt: {
+        $lte: cutoff,
+      },
+    });
+
+  if (result.deletedCount > 0) {
+    info(
+      'Removed old deleted MongoDB records',
+      { deletedCount: result.deletedCount }
+    );
+  }
+}
+
+// ============================================================
 // MONITOR CYCLE
 // ============================================================
 
@@ -1500,6 +1527,8 @@ async function monitor() {
     await cleanupStaleRecords(
       torrents
     );
+
+    await cleanupOldDeletedRecords();
 
     // --------------------------------------------------------
     // COMPLETE
