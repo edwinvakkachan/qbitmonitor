@@ -80,17 +80,31 @@ const MONITOR_STARTED_AT =
 // ============================================================
 
 function timestamp() {
-  return new Date().toISOString();
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).format(new Date()).replace(',', '');
 }
 
 function log(level, message, data = null) {
   const prefix =
-    `[${timestamp()}] [${level}]`;
+    `[${timestamp()} IST] [${level.padEnd(5)}]`;
 
   if (data !== null) {
-    console.log(prefix, message, data);
+    const details =
+      typeof data === 'string'
+        ? data
+        : JSON.stringify(data, null, 2);
+
+    console.log(`${prefix} ${message}\n${details}`);
   } else {
-    console.log(prefix, message);
+    console.log(`${prefix} ${message}`);
   }
 }
 
