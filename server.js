@@ -21,10 +21,24 @@ const CHECK_INTERVAL =
   Number(process.env.CHECK_INTERVAL_SECONDS || 30) * 1000;
 
 // Failure and stalled torrent thresholds
+function readMinutesSetting(name, fallback) {
+  const rawValue = process.env[name]?.trim();
+  const value = rawValue ? Number(rawValue) : fallback;
+
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new Error(`${name} must be a positive number of minutes`);
+  }
+
+  return value * 60 * 1000;
+}
+
 const FAILURE_THRESHOLD =
-  Number(process.env.FAILURE_THRESHOLD_MINUTES || 20) * 60 * 1000;
+  readMinutesSetting('FAILURE_THRESHOLD_MINUTES', 20);
 const STALLED_THRESHOLD =
-  Number(process.env.STALLED_THRESHOLD_MINUTES || FAILURE_THRESHOLD / 60000) * 60 * 1000;
+  readMinutesSetting(
+    'STALLED_THRESHOLD_MINUTES',
+    FAILURE_THRESHOLD / 60000
+  );
 
 
 // HTTP timeout
