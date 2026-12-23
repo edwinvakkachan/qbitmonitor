@@ -1430,20 +1430,29 @@ async function cleanupOldDeletedRecords() {
       Date.now() - 30 * 60 * 1000
     );
 
+  const filter = {
+    deleted: true,
+    deletedAt: {
+      $lte: cutoff,
+    },
+  };
+
+  const eligibleCount =
+    await collection.countDocuments(filter);
+
   const result =
     await collection.deleteMany({
-      deleted: true,
-      deletedAt: {
-        $lte: cutoff,
-      },
+      ...filter,
     });
 
-  if (result.deletedCount > 0) {
-    info(
-      'Removed old deleted MongoDB records',
-      { deletedCount: result.deletedCount }
-    );
-  }
+  info(
+    'Deleted-record retention cleanup completed',
+    {
+      cutoff: cutoff.toISOString(),
+      eligibleCount,
+      deletedCount: result.deletedCount,
+    }
+  );
 }
 
 // ============================================================
