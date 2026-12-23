@@ -36,7 +36,6 @@ A Node.js service that monitors torrents in qBittorrent and records failure stat
    | `MONGO_COLLECTION` | No | `torrent_monitor` | Collection for monitor records |
    | `CHECK_INTERVAL_SECONDS` | No | `30` | Time between monitor cycles |
    | `FAILURE_THRESHOLD_MINUTES` | No | `20` | Continuous failure time before removal |
-   | `STARTUP_GRACE_MINUTES` | No | `10` | Startup period during which torrents are protected from removal |
    | `HTTP_TIMEOUT_SECONDS` | No | `15` | HTTP request timeout |
 
    `.env.sample` includes a `STALLED_THRESHOLD_MINUTES` entry, but the current server code does not read it. `FAILURE_THRESHOLD_MINUTESKEY` in the sample appears to be a typo; use `FAILURE_THRESHOLD_MINUTES` as shown above.

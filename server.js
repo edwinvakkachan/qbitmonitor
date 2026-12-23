@@ -24,10 +24,6 @@ const CHECK_INTERVAL =
 const FAILURE_THRESHOLD =
   Number(process.env.FAILURE_THRESHOLD_MINUTES || 20) * 60 * 1000;
 
-// Startup grace period.
-// During this period NOTHING can be deleted.
-const STARTUP_GRACE_PERIOD =
-  Number(process.env.STARTUP_GRACE_MINUTES || 10) * 60 * 1000;
 
 // HTTP timeout
 const HTTP_TIMEOUT =
@@ -72,8 +68,6 @@ let monitorRunning = false;
 const MONITOR_SESSION_ID =
   new Date().toISOString();
 
-const MONITOR_STARTED_AT =
-  Date.now();
 
 // ============================================================
 // LOGGING
@@ -541,32 +535,6 @@ function formatDuration(ms) {
 }
 
 // ============================================================
-// STARTUP GRACE CHECK
-// ============================================================
-
-function isStartupGraceActive() {
-
-  return (
-    Date.now() -
-    MONITOR_STARTED_AT <
-    STARTUP_GRACE_PERIOD
-  );
-}
-
-function startupGraceRemaining() {
-
-  const elapsed =
-    Date.now() -
-    MONITOR_STARTED_AT;
-
-  return Math.max(
-    0,
-    STARTUP_GRACE_PERIOD -
-      elapsed
-  );
-}
-
-// ============================================================
 // DELETE TORRENT
 // ============================================================
 
@@ -574,30 +542,6 @@ async function deleteTorrent(
   torrent,
   reason
 ) {
-
-  // ----------------------------------------------------------
-  // ABSOLUTE SAFETY CHECK
-  // ----------------------------------------------------------
-
-  if (isStartupGraceActive()) {
-
-    warn(
-      `DELETION BLOCKED BY STARTUP GRACE: ${torrent.name}`,
-
-      {
-        hash: torrent.hash,
-
-        reason,
-
-        remaining:
-          formatDuration(
-            startupGraceRemaining()
-          ),
-      }
-    );
-
-    return false;
-  }
 
   info(
     `DELETE REQUEST: ${torrent.name}`,
@@ -1041,26 +985,6 @@ async function processHardFailure(
   );
 
   // ----------------------------------------------------------
-  // STARTUP GRACE
-  // ----------------------------------------------------------
-
-  if (isStartupGraceActive()) {
-
-    info(
-      `DELETION BLOCKED - STARTUP GRACE ACTIVE: ${torrent.name}`,
-
-      {
-        remaining:
-          formatDuration(
-            startupGraceRemaining()
-          ),
-      }
-    );
-
-    return;
-  }
-
-  // ----------------------------------------------------------
   // DELETE
   // ----------------------------------------------------------
 
@@ -1486,29 +1410,6 @@ async function monitor() {
     );
 
     // --------------------------------------------------------
-    // STARTUP STATUS
-    // --------------------------------------------------------
-
-    if (
-      isStartupGraceActive()
-    ) {
-
-      info(
-        'STARTUP GRACE MODE ACTIVE',
-
-        {
-          remaining:
-            formatDuration(
-              startupGraceRemaining()
-            ),
-
-          deletion:
-            'DISABLED',
-        }
-      );
-    }
-
-    // --------------------------------------------------------
     // GET TORRENTS
     // --------------------------------------------------------
 
@@ -1567,8 +1468,6 @@ async function monitor() {
         duration:
           `${Date.now() - cycleStart}ms`,
 
-        startupGrace:
-          isStartupGraceActive(),
       }
     );
 
@@ -1740,9 +1639,6 @@ async function start() {
 
       failureThreshold:
         `${FAILURE_THRESHOLD / 60000} minutes`,
-
-      startupGrace:
-        `${STARTUP_GRACE_PERIOD / 60000} minutes`,
 
       automaticDeletion:
         'metaDL, erroredDL, genuinely-dead stalledDL',
