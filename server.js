@@ -1,6 +1,7 @@
 
 const axios = require('axios');
 const { MongoClient } = require('mongodb');
+const { Pool } = require('pg');
 require('dotenv').config();
 
 // ============================================================
@@ -15,6 +16,10 @@ const MONGO_URI = process.env.MONGO_URI;
 const MONGO_DB = process.env.MONGO_DB;
 const MONGO_COLLECTION =
   process.env.MONGO_COLLECTION || 'torrent_monitor';
+const DATABASE_URL = process.env.DATABASE_URL;
+const supabasePool = DATABASE_URL
+  ? new Pool({ connectionString: DATABASE_URL })
+  : null;
 
 // Check qBittorrent every 30 seconds
 const CHECK_INTERVAL =
@@ -667,6 +672,25 @@ async function deleteTorrent(
         },
       }
     );
+
+    const magnet = torrent.magnet_uri || torrent.magnet;
+    if (supabasePool && magnet) {
+      try {
+        const result = await supabasePool.query(
+          'UPDATE public.magnets SET status = $1 WHERE magnet = $2',
+          ['deleted', magnet]
+        );
+        info('Supabase magnet status updated', {
+          hash: torrent.hash,
+          matchedMagnets: result.rowCount,
+        });
+      } catch (supabaseError) {
+        warn('Unable to update Supabase magnet status', {
+          hash: torrent.hash,
+          error: supabaseError.message,
+        });
+      }
+    }
 
     return true;
 

@@ -34,6 +34,7 @@ A Node.js service that monitors torrents in qBittorrent and records failure stat
    | `MONGO_URI` | Yes | — | MongoDB connection string |
    | `MONGO_DB` | Yes | — | MongoDB database name |
    | `MONGO_COLLECTION` | No | `torrent_monitor` | Collection for monitor records |
+   | `DATABASE_URL` | No | — | Supabase PostgreSQL direct connection or pooler URL. After a successful qBittorrent deletion, a matching row in `public.magnets` is marked `status = 'deleted'`. |
    | `CHECK_INTERVAL_SECONDS` | No | `30` | Time between monitor cycles |
    | `FAILURE_THRESHOLD_MINUTES` | No | `20` | Continuous failure time before removal |
    | `STALLED_THRESHOLD_MINUTES` | No | value of `FAILURE_THRESHOLD_MINUTES` | Time before removing a genuinely dead stalled torrent |
