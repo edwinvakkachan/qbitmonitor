@@ -62,6 +62,24 @@ function requireEnv(name) {
   }
 }
 
+async function prepareSupabase() {
+  if (!supabasePool) {
+    warn('Supabase status updates are disabled: DATABASE_URL is not set');
+    return;
+  }
+
+  try {
+    await supabasePool.query(
+      'ALTER TABLE public.magnets ADD COLUMN IF NOT EXISTS status text'
+    );
+    success('Supabase connection ready; magnets.status is available');
+  } catch (supabaseError) {
+    warn('Supabase setup failed; status updates may not work', {
+      error: supabaseError.message,
+    });
+  }
+}
+
 [
   'QBIT_URL',
   'QBIT_USERNAME',
@@ -674,16 +692,33 @@ async function deleteTorrent(
     );
 
     const magnet = torrent.magnet_uri || torrent.magnet;
-    if (supabasePool && magnet) {
+    if (!supabasePool) {
+      warn('Skipped Supabase status update: DATABASE_URL is not set', {
+        hash: torrent.hash,
+      });
+    } else if (!magnet) {
+      warn('Skipped Supabase status update: qBittorrent returned no magnet URI', {
+        hash: torrent.hash,
+      });
+    } else {
       try {
         const result = await supabasePool.query(
-          'UPDATE public.magnets SET status = $1 WHERE magnet = $2',
-          ['deleted', magnet]
+          `UPDATE public.magnets
+           SET status = $1
+           WHERE magnet = $2
+              OR ($3 <> '' AND lower(magnet) LIKE '%' || lower($3) || '%')`,
+          ['deleted', magnet, torrent.hash || '']
         );
-        info('Supabase magnet status updated', {
-          hash: torrent.hash,
-          matchedMagnets: result.rowCount,
-        });
+        if (result.rowCount > 0) {
+          info('Supabase magnet status updated', {
+            hash: torrent.hash,
+            matchedMagnets: result.rowCount,
+          });
+        } else {
+          warn('No Supabase magnets row matched the deleted torrent', {
+            hash: torrent.hash,
+          });
+        }
       } catch (supabaseError) {
         warn('Unable to update Supabase magnet status', {
           hash: torrent.hash,
@@ -1699,6 +1734,7 @@ async function start() {
   try {
 
     await connectMongo();
+    await prepareSupabase();
 
     const loggedIn =
       await loginQbit();
